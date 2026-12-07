@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HomeValue – House Price Prediction</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav">
+    <a href="#home" class="brand"><span class="logo">⌂</span>HomeValue</a>
+    <nav>
+      <a href="#home">Home</a><a href="#predict">Predict Price</a><a href="#about">About</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">Machine Learning · Real Estate</p>
+        <h1>Find Out What Your Home Is Worth</h1>
+        <p class="lead">HomeValue uses a machine-learning regression model trained on real house-sale records to estimate a property's price in seconds.</p>
+        <a href="#predict" class="btn btn-light">Predict House Price</a>
+      </div>
+    </section>
+
+    <section id="predict" class="section">
+      <h2>Predict House Price</h2>
+      <p class="sub">Fill in the property details below.</p>
+      <div id="apiError" class="alert" hidden></div>
+
+      <form id="predictForm" class="card" novalidate>
+        <fieldset>
+          <legend>Property details</legend>
+          <div class="grid">
+            <label>Bedrooms<input type="number" name="bedrooms" min="0" max="10" step="1" required></label>
+            <label>Bathrooms<input type="number" name="bathrooms" min="0" max="8" step="0.25" required></label>
+            <label>Floors<input type="number" name="floors" min="1" max="3.5" step="0.5" required></label>
+            <label>Above-ground area (sqft)<input type="number" name="sqft_above" min="300" max="10000" step="1" required></label>
+            <label>Basement area (sqft)<input type="number" name="sqft_basement" min="0" max="5000" step="1" required><small>Enter 0 if none</small></label>
+            <label>Lot size (sqft)<input type="number" name="sqft_lot" min="500" max="1100000" step="1" required></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Property condition</legend>
+          <div class="grid">
+            <label>Condition
+              <select name="condition" required><option value="">Select…</option>
+                <option value="1">1 – Poor</option><option value="2">2 – Fair</option><option value="3">3 – Average</option>
+                <option value="4">4 – Good</option><option value="5">5 – Very good</option></select></label>
+            <label>View
+              <select name="view" required><option value="">Select…</option>
+                <option value="0">0 – None</option><option value="1">1</option><option value="2">2</option>
+                <option value="3">3</option><option value="4">4 – Excellent</option></select></label>
+            <label>Waterfront
+              <select name="waterfront" required><option value="">Select…</option><option value="0">No</option><option value="1">Yes</option></select></label>
+            <label>Year built<input type="number" name="yr_built" min="1900" max="2014" step="1" required></label>
+            <label>Year renovated<input type="number" name="yr_renovated" min="0" max="2014" step="1" required><small>Enter 0 if never renovated</small></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Location</legend>
+          <div class="grid">
+            <label>City<select name="city" id="city" required><option value="">Loading…</option></select></label>
+            <label>State ZIP<select name="statezip" id="statezip" required><option value="">Loading…</option></select></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Sale date information</legend>
+          <div class="grid">
+            <label>Month
+              <select name="Month" required><option value="">Select…</option>
+                <option value="5">May</option><option value="6">June</option><option value="7">July</option></select></label>
+            <label>Day<input type="number" name="Day" min="1" max="31" step="1" required></label>
+            <label>Day of week
+              <select name="DayOfWeek" required><option value="">Select…</option>
+                <option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option>
+                <option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option>
+                <option value="6">Sunday</option></select></label>
+          </div>
+        </fieldset>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary"><span class="spinner" hidden></span><span class="label">Estimate Price</span></button>
+      </form>
+
+      <div id="result" class="card result" hidden>
+        <p class="eyebrow dark">Estimated price</p>
+        <p class="price" id="price"></p>
+        <p class="currency">USD</p>
+        <p class="note">This is a machine-learning estimate based on historical data, not a guaranteed market value.</p>
+        <button id="againBtn" class="btn btn-primary">Make Another Prediction</button>
+      </div>
+    </section>
+
+    <section id="about" class="section about">
+      <h2>About</h2>
+      <div class="about-grid">
+        <div><h3>Supervised learning</h3><p>The model learns from past house sales with known prices, then predicts prices for new properties.</p></div>
+        <div><h3>Regression</h3><p>Regression algorithms (Linear, Ridge, Lasso) estimate a continuous value: the sale price.</p></div>
+        <div><h3>Evaluation</h3><p>Performance is measured with MAE (average dollar error) and R² (share of price variation explained).</p></div>
+        <div><h3>Flask backend</h3><p>This page sends your inputs to a Python Flask API that runs the trained model and returns the price.</p></div>
+      </div>
+      <p class="disclaimer"><strong>Disclaimer:</strong> the training dataset contains 2014 sales records, so predictions reflect patterns in historical data and should not be treated as current market valuations.</p>
+    </section>
+  </main>
+  <footer>© HomeValue · Machine Learning project</footer>
+  <script src="script.js"></script>
+</body>
+</html>
