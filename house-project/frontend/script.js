@@ -1,7 +1,7 @@
 // HomeValue frontend – talks to the Flask API. All prices come from the backend.
 const API_BASE = ["localhost", "127.0.0.1"].includes(location.hostname)
   ? "http://127.0.0.1:5000"
-  : "https://house-pricing-942o.onrender.com/";   // fill in after Step 4
+  : "https://house-pricing-942o.onrender.com";   // fill in after Step 4
 const form = document.getElementById("predictForm");
 const submitBtn = document.getElementById("submitBtn");
 const spinner = submitBtn.querySelector(".spinner");
