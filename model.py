@@ -1,35 +1,59 @@
+
 import numpy as np
 import pandas as pd
-from pandas import DataFrame
-from pandas.core.common import random_state
+import joblib
+
 from sklearn.compose import ColumnTransformer
-from sklearn.linear_model import LinearRegression, Ridge, Lasso
-from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
+from sklearn.linear_model import Lasso
+from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import train_test_split, GridSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-#imported data and seperated for x and y
-df=pd.read_csv("data.csv")
+
+# ==================================================
+# 1. LOAD AND CLEAN DATA
+# ==================================================
+
+df = pd.read_csv("data.csv")
+
+# Convert date column to datetime
 df["date"] = pd.to_datetime(df["date"], errors="coerce")
-df["Year"] = df["date"].dt.year
+
+# Extract date features
 df["Month"] = df["date"].dt.month
 df["Day"] = df["date"].dt.day
 df["DayOfWeek"] = df["date"].dt.day_of_week
+
+# Remove invalid prices
 df = df[df["price"] > 0].copy()
-df = df.drop(index=[4350, 4346]).reset_index(drop=True)
-x=df.iloc[:,2:]
-x= df.drop(
-    columns=["price", "date", "country"],
-    errors="ignore"
+
+# Remove the two identified suspicious price records
+outlier_mask = (
+    ((df["price"] == 26590000) &
+     (df["street"] == "12005 SE 219th Ct"))
+    |
+    ((df["price"] == 12899000) &
+     (df["street"] == "5426 40th Ave W"))
 )
-x= df.drop(
+
+df = df.loc[~outlier_mask].copy()
+
+print("Dataset shape after cleaning:", df.shape)
+
+
+# ==================================================
+# 2. SEPARATE FEATURES AND TARGET
+# ==================================================
+
+X = df.drop(
     columns=[
         "price",
         "date",
         "country",
         "street",
-        "Year"
+        "Year",
+        "sqft_living"
     ],
     errors="ignore"
 )
@@ -37,12 +61,20 @@ x= df.drop(
 y = df["price"]
 
 
-#we need to convert text to numerical using oneHotEncoding
+# ==================================================
+# 3. IDENTIFY NUMERICAL AND CATEGORICAL FEATURES
+# ==================================================
 
-# Identify numerical columns
-numeric_features = x.select_dtypes(
+categorical_features = ["city", "statezip"]
+
+numeric_features = X.select_dtypes(
     include=np.number
 ).columns.tolist()
+
+
+# ==================================================
+# 4. PREPROCESSING
+# ==================================================
 
 preprocessor = ColumnTransformer(
     transformers=[
@@ -52,7 +84,7 @@ preprocessor = ColumnTransformer(
                 handle_unknown="ignore",
                 drop="first"
             ),
-            ["city", "statezip"]
+            categorical_features
         ),
         (
             "numerical",
@@ -62,48 +94,39 @@ preprocessor = ColumnTransformer(
     ],
     remainder="drop"
 )
-#training the model
-xtrain,xtest,ytrain,ytest=train_test_split(
-    x,y,
+
+
+# ==================================================
+# 5. TRAIN-TEST SPLIT
+# ==================================================
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
     test_size=0.25,
     random_state=42
 )
-'''model = Pipeline([
-    ("preprocessor", preprocessor),
-    ("regressor", LinearRegression())
-])
-#xtrain_encoded=preprocessor.fit_transform(xtrain)
-#xtest_encoded=preprocessor.transform(xtest)
 
-model.fit(xtrain,ytrain)
-ypred = model.predict(xtest)
 
-# Predictions on training data
-train_pred = model.predict(xtrain)
+# ==================================================
+# 6. CREATE LASSO PIPELINE
+# ==================================================
 
-# Training performance
-print("Training MAE:",
-      mean_absolute_error(ytrain, train_pred))
-
-print("Training R2:",
-      r2_score(ytrain, train_pred))
-
-# Testing performance
-print("Testing MAE:",
-      mean_absolute_error(ytest, ypred))
-
-print("Testing R2:",
-      r2_score(ytest, ypred))
-
-'''
 lasso_pipeline = Pipeline([
     ("preprocessor", preprocessor),
-    ("regressor", Lasso(max_iter=50000))
+    ("regressor", Lasso(
+        max_iter=200000,
+        tol=1e-4
+    ))
 ])
+
+
+# ==================================================
+# 7. HYPERPARAMETER TUNING
+# ==================================================
+
 lasso_param_grid = {
-    "regressor__alpha": [
-        1, 10, 100, 1000, 10000, 100000
-    ]
+    "regressor__alpha": np.logspace(1, 3, 21)
 }
 
 lasso_search = GridSearchCV(
@@ -114,40 +137,65 @@ lasso_search = GridSearchCV(
     n_jobs=-1
 )
 
-lasso_search.fit(xtrain, ytrain)
+lasso_search.fit(X_train, y_train)
+
+
+# ==================================================
+# 8. GET BEST MODEL AND MAKE PREDICTIONS
+# ==================================================
 
 best_lasso = lasso_search.best_estimator_
 
-lasso_pred = best_lasso.predict(xtest)
+train_predictions = best_lasso.predict(X_train)
+test_predictions = best_lasso.predict(X_test)
 
-lasso_train_pred = best_lasso.predict(xtrain)
 
-print("\n--- LASSO REGRESSION ---")
+# ==================================================
+# 9. EVALUATE MODEL
+# ==================================================
+
+print("\n========== LASSO REGRESSION ==========")
 
 print("Best alpha:", lasso_search.best_params_)
 
-print("CV MAE:", -lasso_search.best_score_)
+print("Cross-validation MAE:", -lasso_search.best_score_)
 
 print(
     "Training MAE:",
-    mean_absolute_error(ytrain, lasso_train_pred)
+    mean_absolute_error(y_train, train_predictions)
 )
 
 print(
     "Testing MAE:",
-    mean_absolute_error(ytest, lasso_pred)
+    mean_absolute_error(y_test, test_predictions)
 )
 
 print(
     "Training R2:",
-    r2_score(ytrain, lasso_train_pred)
+    r2_score(y_train, train_predictions)
 )
 
 print(
     "Testing R2:",
-    r2_score(ytest, lasso_pred)
+    r2_score(y_test, test_predictions)
 )
-import pickle
 
-with open("lasso_model.pkl", "wb") as file:
-    pickle.dump(lasso_search, file)
+
+# ==================================================
+# 10. CHECK CONVERGENCE
+# ==================================================
+
+lasso_model = best_lasso.named_steps["regressor"]
+
+print("\n========== CONVERGENCE ==========")
+print("Iterations used:", lasso_model.n_iter_)
+print("Duality gap:", lasso_model.dual_gap_)
+
+
+# ==================================================
+# 11. SAVE FINAL MODEL PIPELINE
+# ==================================================
+
+joblib.dump(best_lasso, "lasso_pipeline.joblib")
+
+print("\nModel pipeline saved successfully!")
